@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Beauty Science Project Planner & Presenter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pptxgenjs/3.12.0/pptxgen.min.js"></script>
+    <!-- Chosen Palette: Tropical Smoothie (Mint, Peach, Lavender, Cream) -->
+    <!-- Application Structure Plan: A single-page app focused on a single task: group planning and presentation generation. The UI is centered around a group selection panel that reveals the corresponding data entry form. This avoids clutter. The core feature is the dual-download option: one for a detailed Word document plan and another for an auto-generated PowerPoint presentation, which appears in a modal preview before download. This provides immediate visual feedback and adds a "wow" factor for the students. -->
+    <!-- Visualization & Content Choices: Report Info: Group Planning Data -> Goal: Organize & Collect -> Presentation: Interactive HTML tables with emojis -> Interaction: User input, add/remove rows -> Justification: Tables are essential for structured data. Emojis and colors make it engaging for Grade 7 students. Method: JS DOM manipulation. Report Info: Presentation Slides -> Goal: Summarize & Visualize -> Presentation: Modal with slide previews and fullscreen mode -> Interaction: Click to generate, then download or present -> Justification: Auto-generating a presentation from planning data is a powerful tool that saves time and teaches students how to structure a pitch. The fullscreen mode enhances direct presentation capabilities. Library: PptxGenJS. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'EB Garamond', serif;
+            background-color: #F7F9F9;
+        }
+        .group-selector button {
+            background-color: #FFFFFF;
+            color: #374151;
+            border: 2px solid #D1D5DB;
+            transition: all 0.3s ease;
+        }
+        .group-selector button.active {
+            background-color: #76D7C4; /* Soft Teal */
+            color: white;
+            border-color: #76D7C4;
+            box-shadow: 0 4px 12px rgba(118, 215, 196, 0.4);
+        }
+        .form-section {
+            background: white;
+            border-radius: 1.5rem;
+            padding: 2rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            border: 1px solid #E5E7EB;
+        }
+        .form-input, .form-textarea, .table-input {
+            font-family: 'EB Garamond', serif;
+            border: 2px solid #DDE4E8;
+            transition: all 0.3s ease;
+            width: 100%;
+            padding: 0.75rem;
+            border-radius: 0.5rem;
+        }
+        .form-input:focus, .form-textarea:focus, .table-input:focus {
+            border-color: #82C9D4;
+            box-shadow: 0 0 0 3px rgba(130, 201, 212, 0.2);
+            outline: none;
+        }
+        .action-button {
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .action-button:hover {
+            transform: translateY(-2px) scale(1.05);
+        }
+        .add-row-btn { background-color: #A2D2FF; }
+        .remove-row-btn { background-color: #FFADAD; }
+        .download-btn { background-color: #FF6B6B; }
+        .present-btn { background-color: #48C9B0; }
+        #presentation-modal {
+            background-color: rgba(0,0,0,0.5);
+            transition: opacity 0.3s ease;
+        }
+        #presentation-modal-content.fullscreen {
+            width: 100vw;
+            height: 100vh;
+            max-width: 100vw;
+            max-height: 100vh;
+            border-radius: 0;
+        }
+        #slide-container {
+            display: flex;
+            transition: transform 0.5s ease-in-out;
+        }
+        .slide-preview {
+            width: 100%;
+            flex-shrink: 0;
+            background-color: #F0F4F8;
+            border-radius: 1rem;
+            padding: 2rem;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+        }
+    </style>
+</head>
+<body class="text-gray-800 p-4 md:p-8">
+
+    <div class="container mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-[#2A3A4A]">🌺 Beauty Science Project Planner & Presenter 🥥</h1>
+            <p class="text-xl text-gray-500 mt-2">Plan your project and create a presentation in minutes!</p>
+        </header>
+
+        <div class="form-section mb-8">
+            <h2 class="text-2xl font-bold text-center text-[#4A90E2] mb-4">First, Choose Your Group! 👇</h2>
+            <div id="group-tabs" class="group-selector flex justify-center gap-2 md:gap-4 mb-6">
+                <!-- Group selectors will be injected here -->
+            </div>
+        </div>
+
+        <main id="main-content">
+            <!-- Group forms will be injected here -->
+        </main>
+    </div>
+
+    <!-- Presentation Modal -->
+    <div id="presentation-modal" class="fixed inset-0 z-50 flex items-center justify-center hidden opacity-0">
+        <div id="presentation-modal-content" class="bg-white rounded-2xl shadow-2xl p-8 w-11/12 md:w-3/4 lg:w-1/2 relative transition-all duration-300">
+            <button id="close-modal-btn" class="absolute top-4 right-4 text-2xl text-gray-500 hover:text-red-500 z-10">&times;</button>
+            <h2 class="text-3xl font-bold text-center text-[#48C9B0] mb-4">✨ Your Presentation is Ready! ✨</h2>
+            <div class="w-full h-[50vh] md:h-[60vh] overflow-hidden rounded-xl bg-gray-100 p-2">
+                <div id="slide-container" class="h-full">
+                    <!-- Slide previews will be injected here -->
+                </div>
+            </div>
+            <div class="flex justify-between items-center mt-4">
+                <button id="prev-slide" class="action-button bg-gray-300 text-gray-700 py-2 px-5 rounded-full font-bold">Previous</button>
+                <span id="slide-counter" class="font-bold text-gray-600"></span>
+                <button id="next-slide" class="action-button bg-gray-300 text-gray-700 py-2 px-5 rounded-full font-bold">Next</button>
+            </div>
+            <div class="text-center mt-6 flex flex-wrap justify-center gap-4">
+                <button id="fullscreen-btn" class="action-button bg-blue-500 text-white py-3 px-8 rounded-full font-bold text-lg"><i class="fas fa-expand"></i> Present Fullscreen</button>
+                <button id="download-ppt-btn" class="action-button present-btn text-white py-3 px-8 rounded-full font-bold text-lg"><i class="fas fa-file-powerpoint"></i> Download PowerPoint</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const groupTabsContainer = document.getElementById('group-tabs');
+        const mainContent = document.getElementById('main-content');
+        let activeGroup = 1;
+        const groupEmojis = ['🍓', '🍌', '🍉', '🥝', '🥭'];
+
+        // --- INITIALIZE FORMS ---
+        for (let i = 1; i <= 5; i++) {
+            groupTabsContainer.innerHTML += `<button class="group-tab font-bold py-2 px-5 rounded-full transition-transform duration-300 ${i === 1 ? 'active' : ''}" data-group="${i}">Group ${i}</button>`;
+            mainContent.innerHTML += `
+                <div id="group-form-${i}" class="form-section space-y-8 ${i !== 1 ? 'hidden' : ''}">
+                    <h2 class="text-3xl font-bold text-center text-[#4A90E2]">Group ${i} ${groupEmojis[i-1]} Project Plan</h2>
+                    <div>
+                        <label class="text-xl font-bold text-gray-700">👥 Group Members</label>
+                        <input type="text" data-field="members" placeholder="List all 5 member names" class="form-input w-full mt-2 p-3 text-lg">
+                    </div>
+                    <div>
+                        <label class="text-xl font-bold text-gray-700">💡 Our Product Idea</label>
+                        <input type="text" data-field="productName" placeholder="e.g., Siam Sunshine Body Scrub" class="form-input w-full mt-2 p-3 text-lg">
+                    </div>
+                    <div>
+                        <label class="text-xl font-bold text-gray-700">🌿 Ingredient Research</label>
+                        ${createInteractiveTable(`group-${i}-ingredients`, ['Ingredient', 'Amount', 'Benefit/Purpose'], ['e.g., Turmeric', '1 tbsp', 'For bright skin'])}
+                        <button type="button" class="action-button add-row-btn text-white mt-4 py-2 px-4 rounded-full font-bold text-sm" data-table-id="group-${i}-ingredients-table" data-placeholders='["e.g., Turmeric", "1 tbsp", "For bright skin"]'>+ Add Ingredient</button>
+                    </div>
+                    <div>
+                        <label class="text-xl font-bold text-gray-700">🧪 Equipment List</label>
+                        ${createInteractiveTable(`group-${i}-equipment`, ['Equipment', 'Quantity'], ['e.g., Mixing Bowl', '1'])}
+                        <button type="button" class="action-button add-row-btn text-white mt-4 py-2 px-4 rounded-full font-bold text-sm" data-table-id="group-${i}-equipment-table" data-placeholders='["e.g., Mixing Bowl", "1"]'>+ Add Equipment</button>
+                    </div>
+                    <div>
+                        <label class="text-xl font-bold text-gray-700">📋 Step-by-Step Plan</label>
+                        <textarea data-field="steps" rows="6" placeholder="1. Measure 10g of beeswax...&#10;2. Mix with 20ml of coconut oil...&#10;3. Heat gently..." class="form-textarea w-full mt-2 p-3 text-lg"></textarea>
+                    </div>
+                    <div class="flex flex-col md:flex-row justify-center gap-4 pt-6 border-t">
+                        <button class="action-button download-btn text-white py-3 px-6 rounded-full font-bold text-lg download-doc-btn"><i class="fas fa-file-word"></i> Download Plan as Word Doc</button>
+                        <button class="action-button present-btn text-white py-3 px-6 rounded-full font-bold text-lg generate-ppt-btn"><i class="fas fa-magic"></i> Create 10-Slide Presentation</button>
+                    </div>
+                </div>`;
+        }
+
+        // --- EVENT LISTENERS ---
+        groupTabsContainer.addEventListener('click', (e) => {
+            if (e.target.tagName === 'BUTTON') {
+                activeGroup = e.target.dataset.group;
+                groupTabsContainer.querySelectorAll('button').forEach(btn => btn.classList.remove('active'));
+                e.target.classList.add('active');
+                mainContent.querySelectorAll('div[id^="group-form-"]').forEach(form => {
+                    form.classList.toggle('hidden', form.id !== `group-form-${activeGroup}`);
+                });
+            }
+        });
+
+        document.addEventListener('click', e => {
+            if (e.target.classList.contains('add-row-btn')) handleAddRow(e);
+            if (e.target.classList.contains('remove-row-btn')) e.target.closest('tr').remove();
+            if (e.target.classList.contains('download-doc-btn')) handleWordDownload();
+            if (e.target.classList.contains('generate-ppt-btn')) handlePresentationGeneration();
+        });
+
+        // --- DYNAMIC TABLE HELPERS ---
+        function createInteractiveTable(id, headers, placeholders) {
+            const tableId = `${id}-table`;
+            let tableHTML = `<table id="${tableId}" class="w-full text-lg mt-2 border-collapse"><thead><tr class="text-left">`;
+            headers.forEach(h => tableHTML += `<th class="p-2 border-b-2 border-gray-300">${h}</th>`);
+            tableHTML += `<th class="w-12 border-b-2 border-gray-300"></th></tr></thead><tbody></tbody></table>`;
+            return tableHTML;
+        }
+
+        function handleAddRow(e) {
+            const table = document.getElementById(e.target.dataset.tableId).getElementsByTagName('tbody')[0];
+            const placeholders = JSON.parse(e.target.dataset.placeholders);
+            const newRow = table.insertRow();
+            placeholders.forEach(p => {
+                const cell = newRow.insertCell();
+                cell.innerHTML = `<input type="text" placeholder="${p}" class="table-input text-base">`;
+            });
+            const actionCell = newRow.insertCell();
+            actionCell.innerHTML = `<button type="button" class="remove-row-btn text-white w-8 h-8 rounded-full font-bold text-sm">&times;</button>`;
+        }
+        
+        // --- DATA GATHERING ---
+        function getActiveGroupData() {
+            const form = document.getElementById(`group-form-${activeGroup}`);
+            const getTableData = (tableId) => {
+                const table = document.getElementById(tableId);
+                if (!table) return [];
+                return Array.from(table.querySelectorAll('tbody tr')).map(row => 
+                    Array.from(row.querySelectorAll('input')).map(input => input.value)
+                );
+            };
+            return {
+                groupNumber: activeGroup,
+                groupEmoji: groupEmojis[activeGroup - 1],
+                members: form.querySelector('[data-field="members"]').value,
+                productName: form.querySelector('[data-field="productName"]').value,
+                ingredients: getTableData(`group-${activeGroup}-ingredients-table`),
+                equipment: getTableData(`group-${activeGroup}-equipment-table`),
+                steps: form.querySelector('[data-field="steps"]').value
+            };
+        }
+
+        // --- WORD DOWNLOAD ---
+        function handleWordDownload() {
+            const data = getActiveGroupData();
+            const getTableHTML = (headers, rows) => {
+                let html = '<table border="1" style="border-collapse: collapse; width: 100%;"><thead><tr>';
+                headers.forEach(h => html += `<th>${h}</th>`);
+                html += '</tr></thead><tbody>';
+                rows.forEach(row => {
+                    html += '<tr>';
+                    row.forEach(cell => html += `<td>${cell || '&nbsp;'}</td>`);
+                    html += '</tr>';
+                });
+                html += '</tbody></table>';
+                return rows.length > 0 ? html : '<p>No data entered.</p>';
+            };
+
+            let content = `
+                <html xmlns:w='urn:schemas-microsoft-com:office:word' xmlns='http://www.w3.org/TR/REC-html40'>
+                <head><meta charset='utf-8'><title>Project Plan</title></head><body>
+                <h1>Group ${data.groupNumber} ${data.groupEmoji} Project Plan</h1>
+                <h2>👥 Members</h2><p>${data.members}</p>
+                <h2>💡 Product Idea</h2><p>${data.productName}</p>
+                <h2>🌿 Ingredients</h2>${getTableHTML(['Ingredient', 'Amount', 'Benefit/Purpose'], data.ingredients)}
+                <h2>🧪 Equipment</h2>${getTableHTML(['Equipment', 'Quantity'], data.equipment)}
+                <h2>📋 Steps</h2><p style="white-space: pre-wrap;">${data.steps.replace(/\n/g, '<br>')}</p>
+                </body></html>`;
+
+            const blob = new Blob(['\ufeff', content], { type: 'application/msword' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `Group_${data.groupNumber}_Project_Plan.doc`;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        // --- PRESENTATION GENERATION & MODAL ---
+        const modal = document.getElementById('presentation-modal');
+        const modalContent = document.getElementById('presentation-modal-content');
+        const slideContainer = document.getElementById('slide-container');
+        const fullscreenBtn = document.getElementById('fullscreen-btn');
+        let currentSlideIndex = 0;
+        let slidesContent = [];
+
+        function handlePresentationGeneration() {
+            const data = getActiveGroupData();
+            slidesContent = [
+                { title: `🌺 Project: ${data.productName || 'Our Amazing Product'} 🌺`, points: [`By Group ${data.groupNumber} ${data.groupEmoji}`, data.members || 'The Team'] },
+                { title: '💡 Our Big Idea', points: ['Our goal is to create an amazing, all-natural beauty product using the treasures of Thailand.', data.productName || 'A unique new product.'] },
+                { title: '🌿 Our Magical Ingredients', points: data.ingredients.length > 0 ? data.ingredients.map(ing => `${ing[0] || 'Ingredient'} (${ing[1] || 'Amount'}): ${ing[2] || 'Purpose'}`) : ['A secret blend of natural ingredients!'] },
+                { title: '🧪 Tools of the Trade', points: data.equipment.length > 0 ? data.equipment.map(eq => `${eq[0] || 'Tool'} (Quantity: ${eq[1] || 'Some'})`) : ['Standard lab equipment.'] },
+                { title: '📋 Our Secret Recipe: Step 1', points: [data.steps.split('\n')[0] || 'First, we gather our materials.'] },
+                { title: '📋 Our Secret Recipe: Step 2', points: [data.steps.split('\n')[1] || 'Next, we carefully mix the ingredients.'] },
+                { title: '📋 Our Secret Recipe: Step 3', points: [data.steps.split('\n')[2] || 'Then, we prepare the mixture.'] },
+                { title: '✨ What Makes It Special?', points: ['Our product is special because it\'s handmade with love and uses local, organic ingredients that are great for you!'] },
+                { title: '🤔 Challenges & Learnings', points: ['What was the hardest part? What did we learn? We will discuss our journey and discoveries.'] },
+                { title: '🙏 Thank You! Any Questions?', points: ['Thank you for listening! We hope you love our product.'] }
+            ];
+            
+            slideContainer.innerHTML = '';
+            slidesContent.forEach((slide, index) => {
+                const pointsHTML = slide.points.map(p => `<li class="text-2xl mb-4">${p}</li>`).join('');
+                slideContainer.innerHTML += `
+                    <div class="slide-preview h-full">
+                        <h3 class="text-4xl font-bold text-[#4A90E2] mb-6">${slide.title}</h3>
+                        <ul class="list-disc list-inside text-left text-gray-700">${pointsHTML}</ul>
+                    </div>`;
+            });
+            
+            currentSlideIndex = 0;
+            updateSlideView();
+            modal.classList.remove('hidden');
+            setTimeout(() => modal.classList.remove('opacity-0'), 10);
+        }
+        
+        function updateSlideView() {
+            slideContainer.style.transform = `translateX(-${currentSlideIndex * 100}%)`;
+            document.getElementById('slide-counter').textContent = `Slide ${currentSlideIndex + 1} of ${slidesContent.length}`;
+            document.getElementById('prev-slide').disabled = currentSlideIndex === 0;
+            document.getElementById('next-slide').disabled = currentSlideIndex === slidesContent.length - 1;
+        }
+
+        document.getElementById('close-modal-btn').addEventListener('click', () => {
+            modal.classList.add('opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                modalContent.classList.remove('fullscreen');
+                fullscreenBtn.innerHTML = '<i class="fas fa-expand"></i> Present Fullscreen';
+            }, 300);
+        });
+        document.getElementById('prev-slide').addEventListener('click', () => { if(currentSlideIndex > 0) { currentSlideIndex--; updateSlideView(); } });
+        document.getElementById('next-slide').addEventListener('click', () => { if(currentSlideIndex < slidesContent.length - 1) { currentSlideIndex++; updateSlideView(); } });
+
+        fullscreenBtn.addEventListener('click', () => {
+            modalContent.classList.toggle('fullscreen');
+            if (modalContent.classList.contains('fullscreen')) {
+                fullscreenBtn.innerHTML = '<i class="fas fa-compress"></i> Exit Fullscreen';
+            } else {
+                fullscreenBtn.innerHTML = '<i class="fas fa-expand"></i> Present Fullscreen';
+            }
+        });
+
+        document.getElementById('download-ppt-btn').addEventListener('click', () => {
+            try {
+                let pptx = new PptxGenJS();
+                slidesContent.forEach(slide => {
+                    let pptxSlide = pptx.addSlide();
+                    pptxSlide.background = { color: "F0F4F8" };
+                    pptxSlide.addText(slide.title, { x: 0.5, y: 0.5, w: 9, h: 1, fontSize: 32, bold: true, color: "4A90E2", align: 'center' });
+                    
+                    let textOptions = { x: 0.5, y: 1.8, w: 9, h: 3, fontSize: 22, color: "36454F", bullet: true };
+                    if (slide.points.length === 1 && slide.points[0].length > 100) {
+                        textOptions.bullet = false;
+                        textOptions.align = 'center';
+                    }
+
+                    pptxSlide.addText(slide.points.join('\n\n'), textOptions);
+                });
+                pptx.writeFile({ fileName: `Group_${activeGroup}_Presentation.pptx` });
+            } catch (error) {
+                console.error("Error generating PPT:", error);
+                alert("Sorry, there was an error creating the PowerPoint file. Please try again.");
+            }
+        });
+    });
+    </script>
+</body>
+</html>
